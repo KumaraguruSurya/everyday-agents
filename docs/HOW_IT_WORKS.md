@@ -59,7 +59,16 @@ changes the web address, key and model name. Switching provider is a setting (`L
 change. If the model replies with something unreadable, the reader returns nothing, the check fails, and
 the agent retries or gives up politely instead of crashing.
 
-## 8. What I would add next
+## 8. Scanning and keeping personal details safe
+
+1. **Open the photo safely:** reject anything over 5 MB or not a real image, straighten phone photos, turn them grey and shrink huge ones (`load_image`).
+2. **Read the text on our server:** Tesseract OCR turns the photo into text (`image_to_text`). The photo never leaves the server and is never saved.
+3. **Hide personal details:** patterns replace NRIC/FIN, phone numbers, emails and postal codes with placeholders like `[NRIC/FIN]` (`redact`). The app shows what was hidden and exactly what the AI will see.
+4. **Defence in depth:** the agent's `run` hides details again, so even if a future screen forgot, the AI still never sees them. A test uses a "spy" AI to prove it.
+5. **Prompt injection:** the letter is wrapped in `<letter>` tags as data, and the AI is told to ignore instructions inside it. The real protection is design: the AI has no tools and can only fill in a form that plain code checks.
+6. **Password:** with `APP_PASSWORD` set, the AI features stay locked; `hmac.compare_digest` compares passwords without leaking hints through timing.
+
+## 9. What I would add next
 
 - Read prices from a photo of the shelf label.
 - Remember regular items and alert when a deal is genuinely better than usual.

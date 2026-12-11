@@ -8,7 +8,9 @@ import streamlit as st
 from appointment import graph as appointment_agent
 from appointment.models import Appointment
 from appointment.planner import check_appointment, make_plan, to_ics
+from appointment.scan import image_to_text, load_image, redact
 from common.llm import get_llm
+from common.security import ai_unlocked, app_password
 from unit_price import graph as price_agent
 from unit_price.models import Offer
 from unit_price.pricing import check_offers, compare, plain_summary
@@ -22,6 +24,14 @@ llm = get_llm()
 if llm is None:
     st.info("No AI key found, so 'Paste text' is off. Typing details in still works. "
             "To turn on the AI, add a free NVIDIA_API_KEY to a .env file (or to the app's Secrets when deployed).")
+
+# Optional password so strangers with the link can't use up the AI key. Typing details in always works.
+unlocked = True
+if llm is not None and app_password():
+    entered = st.sidebar.text_input("Password for the AI features", type="password")
+    unlocked = ai_unlocked(entered, app_password())
+    st.sidebar.caption("Unlocked ✅" if unlocked else "AI features are locked. Typing details in still works.")
+ai_ready = llm is not None and unlocked
 
 price_tab, bring_tab = st.tabs(["🛒 Unit Price Checker", "📋 What to Bring"])
 
@@ -68,7 +78,7 @@ with price_tab:
     else:
         text = st.text_area("Paste the offers, any format",
                             "Milo 1.5kg $18.95\nMilo 2kg tin $24.50\nMilo 1kg, 2 for $25", height=120)
-        if st.button("Read and compare", type="primary", disabled=llm is None):
+        if st.button("Read and compare", type="primary", disabled=not ai_ready):
             with st.spinner("Reading the offers..."):
                 state = price_agent.run(text, llm)
             if "results" in state:
@@ -83,7 +93,8 @@ with price_tab:
 # ---------------------------------------------------------------- What to bring
 with bring_tab:
     st.subheader("Never arrive without the right documents")
-    mode = st.radio("How do you want to enter the appointment?", ["Type it in", "Paste the letter (uses AI)"],
+    mode = st.radio("How do you want to enter the appointment?",
+                    ["Type it in", "Paste the letter (uses AI)", "Scan the letter (uses AI)"],
                     horizontal=True, key="bring_mode")
     today = date.today()
     appt = None
@@ -106,9 +117,31 @@ with bring_tab:
                 else:
                     st.session_state["appt"] = appt
     else:
-        letter = st.text_area("Paste the letter or email", height=200,
-                              placeholder="Dear Sir/Madam, your appointment is on ... Please bring ...")
-        if st.button("Read the letter", type="primary", disabled=llm is None or not letter.strip()):
+        if mode == "Paste the letter (uses AI)":
+            letter = st.text_area("Paste the letter or email", height=200,
+                                  placeholder="Dear Sir/Madam, your appointment is on ... Please bring ...")
+        else:
+            st.caption("🔒 The photo is read on this server and never saved. Only the text, with personal "
+                       "details hidden, is sent to the AI.")
+            photo = st.file_uploader("Take or choose a photo of the letter", type=["jpg", "jpeg", "png"])
+            letter = ""
+            if photo is not None:
+                try:
+                    with st.spinner("Reading the photo..."):
+                        letter = image_to_text(load_image(photo.getvalue()))
+                except ValueError as error:
+                    st.error(str(error))
+                if photo is not None and not letter:
+                    st.warning("No text found. Try a clearer, flatter photo in good light.")
+
+        if letter.strip():
+            safe_text, hidden = redact(letter)
+            if hidden:
+                st.success("Hidden before sending to the AI: " + ", ".join(f"{n} {kind}" for kind, n in hidden.items()))
+            with st.expander("See exactly what the AI will receive"):
+                st.text(safe_text)
+
+        if st.button("Read the letter", type="primary", disabled=not ai_ready or not letter.strip()):
             with st.spinner("Reading the letter..."):
                 state = appointment_agent.run(letter, llm, today)
             show_steps(state["steps"])
