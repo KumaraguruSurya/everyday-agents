@@ -86,13 +86,19 @@ Only use what the text says. Do not guess missing prices."""
 
 
 def ai_reader(llm) -> Reader:
-    structured = llm.with_structured_output(OfferList)
+    # "function_calling" works across providers (NVIDIA, Groq) that support tool calls
+    structured = llm.with_structured_output(OfferList, method="function_calling")
 
     def read(text: str, problems: list[str]) -> list[Offer]:
         message = text
         if problems:
             message += "\n\nYour last answer had these problems, please fix them: " + "; ".join(problems)
-        return structured.invoke([("system", READ_PROMPT), ("user", message)]).offers
+        try:
+            return structured.invoke([("system", READ_PROMPT), ("user", message)]).offers
+        except Exception:
+            # The AI replied with something we couldn't turn into offers.
+            # Return nothing: the check step will flag it and the agent will retry or give up.
+            return []
 
     return read
 
@@ -101,7 +107,10 @@ def ai_explainer(llm) -> Explainer:
     def explain(results: list[dict]) -> str:
         prompt = ("Explain these supermarket price results in 2 short, friendly sentences for a shopper. "
                   "Use ONLY these numbers; do not calculate anything new.\n" + json.dumps(results))
-        return llm.invoke(prompt).content
+        try:
+            return llm.invoke(prompt).content
+        except Exception:
+            return plain_summary(results)  # the AI is down, so fall back to plain text
 
     return explain
 

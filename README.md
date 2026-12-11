@@ -33,8 +33,15 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-To turn on the "paste text" mode, get a free key at [console.groq.com](https://console.groq.com),
-copy `.env.example` to `.env`, and paste your key in.
+To turn on the "paste text" mode, get a free NVIDIA key at
+[build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys),
+copy `.env.example` to `.env`, and paste your key in. Groq also works: set `LLM_PROVIDER=groq`.
+
+## Deploy for free and use it on your phone
+
+1. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub and create an app from this repo (`app.py`).
+2. In **Advanced settings → Secrets**, add `NVIDIA_API_KEY = "nvapi-..."`.
+3. Open the app link on your phone and choose **Add to Home Screen**.
 
 ## Run the tests
 
@@ -48,7 +55,7 @@ The tests use fake AI readers, so they need no internet and no API key.
 
 ```
 app.py                  Streamlit page with two tabs
-common/llm.py           Gets the AI model, or None if there is no key
+common/llm.py           Gets the AI model (NVIDIA or Groq), or None if there is no key
 unit_price/
     units.py            g, kg, ml, l, pcs -> base units
     models.py           The shape of one offer (what the AI must fill in)
@@ -58,7 +65,7 @@ appointment/
     models.py           The shape of one appointment
     planner.py          Date checks, days left, reminder date, calendar file
     graph.py            The LangGraph agent: read -> check -> retry -> plan
-tests/                  28 tests
+tests/                  31 tests
 docs/HOW_IT_WORKS.md    Every part explained in plain words
 ```
 

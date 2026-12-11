@@ -73,13 +73,18 @@ Today's date is {today}; use it to work out the year if the letter leaves it out
 
 
 def ai_reader(llm, today: date) -> Reader:
-    structured = llm.with_structured_output(Appointment)
+    # "function_calling" works across providers (NVIDIA, Groq) that support tool calls
+    structured = llm.with_structured_output(Appointment, method="function_calling")
 
     def read(text: str, problems: list[str]) -> Appointment:
         message = text
         if problems:
             message += "\n\nYour last answer had these problems, please fix them: " + "; ".join(problems)
-        return structured.invoke([("system", READ_PROMPT.format(today=today.isoformat())), ("user", message)])
+        try:
+            return structured.invoke([("system", READ_PROMPT.format(today=today.isoformat())), ("user", message)])
+        except Exception:
+            # Unreadable reply: an empty date fails the check, so the agent retries or gives up.
+            return Appointment(title="(could not read)", date="")
 
     return read
 

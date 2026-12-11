@@ -52,7 +52,14 @@ answer, and why the retry and give-up paths can be tested on purpose.
 - The calendar file (.ics) contains the event and a reminder alarm one day before (`TRIGGER:-P1D`).
 - `today` is passed in, so tests use a fixed date and never break as time passes.
 
-## 7. What I would add next
+## 7. Swapping the AI model
+
+NVIDIA and Groq both offer the same "OpenAI-style" API, so `common/llm.py` uses one client and only
+changes the web address, key and model name. Switching provider is a setting (`LLM_PROVIDER`), not a code
+change. If the model replies with something unreadable, the reader returns nothing, the check fails, and
+the agent retries or gives up politely instead of crashing.
+
+## 8. What I would add next
 
 - Read prices from a photo of the shelf label.
 - Remember regular items and alert when a deal is genuinely better than usual.

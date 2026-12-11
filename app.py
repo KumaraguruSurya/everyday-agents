@@ -21,7 +21,7 @@ st.caption("Small helpers for things we usually do the long way. The AI only rea
 llm = get_llm()
 if llm is None:
     st.info("No AI key found, so 'Paste text' is off. Typing details in still works. "
-            "To turn on the AI, add GROQ_API_KEY to a .env file.")
+            "To turn on the AI, add a free NVIDIA_API_KEY to a .env file (or to the app's Secrets when deployed).")
 
 price_tab, bring_tab = st.tabs(["🛒 Unit Price Checker", "📋 What to Bring"])
 
